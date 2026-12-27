@@ -129,7 +129,7 @@ project still opens. Opening a project puts its calibration and plot settings in
 
 | Command | Result |
 |---|---|
-| Make HDR | Folder of series: `HDRIs/<series>/hdrDebevec.hdr`. Photograph list: `hdrDebevec.hdr` next to the photographs. The camera response is kept in `CRF.txt` |
+| Make HDR | An HDR image named after the folder. Folder of series: `HDRIs/<series>/<series>_HDRI.hdr`. Photograph list: `<folder>_HDRI.hdr` next to the photographs. The camera response is kept in `CRF.txt` |
 | Tone map | `<name>_<Algorithm>.png` next to each HDR image; masked parts are transparent |
 | Mask | Masked (and cropped) copies in the `Masked_...` folders |
 | Resize | Resized copies in the `Resized...` folders; photographs with transparent parts are saved as .png |
