@@ -1,0 +1,81 @@
+# Tests every change on Windows and builds OpicMap.exe.
+# A tag such as v1.0 also publishes the .exe under "Releases".
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install the libraries
+        run: python -m pip install -r requirements.txt openpyxl pytest pyinstaller
+
+      - name: Automatic checks
+        run: python -m pytest -q tests
+
+      # The next steps also run after a failed check, so that one run shows everything that is wrong.
+      - name: Use every command once in the real window
+        if: ${{ !cancelled() }}
+        run: python tests/selftest.py
+
+      - name: Build OpicMap.exe
+        if: ${{ !cancelled() }}
+        run: pyinstaller --noconfirm packaging/OpicMap.spec
+
+      - name: Check OpicMap.exe
+        if: ${{ !cancelled() }}
+        env:
+          OPICMAP_CHECK_REPORT: ${{ github.workspace }}\check.txt
+        run: |
+          $run = Start-Process -FilePath dist\OpicMap.exe -ArgumentList "--check" -PassThru
+          $null = $run.Handle          # without this, PowerShell does not keep the exit code
+          if (-not $run.WaitForExit(180000)) { $run.Kill(); throw "OpicMap.exe did not finish" }
+          if (Test-Path check.txt) { Get-Content check.txt }
+          if ($run.ExitCode -ne 0) { throw "OpicMap.exe ended with code $($run.ExitCode)" }
+
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: OpicMap
+          path: dist/OpicMap.exe
+
+      - uses: actions/upload-artifact@v6
+        if: ${{ !cancelled() }}
+        with:
+          name: selftest
+          path: |
+            selftest_report.txt
+            selftest_screens
+          if-no-files-found: ignore
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: OpicMap
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" OpicMap.exe --title "OpicMap ${GITHUB_REF_NAME#v}" --notes "Download **OpicMap.exe** and double-click it. Python is not needed. Windows may say that the publisher is unknown; choose *More info* and *Run anyway*."
