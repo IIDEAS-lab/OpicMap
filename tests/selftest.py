@@ -65,7 +65,8 @@ def _report_no_window(report_file: Path, details: str) -> int:
 
 
 def run(argv=None) -> int:
-    scratch = Path(tempfile.mkdtemp(prefix="opicmap_selftest_"))
+    # resolved, as the app does with every folder: Windows may give the short form, such as C:\\Users\\RUNNER~1
+    scratch = Path(tempfile.mkdtemp(prefix="opicmap_selftest_")).resolve()
     # the self-test uses its own settings folder, never the user's
     os.environ["OPICMAP_SETTINGS_DIR"] = str(scratch / "settings")
 
@@ -83,7 +84,7 @@ def run(argv=None) -> int:
         from opicmap.gui import dialogs, measure_dialogs, style
         from opicmap.gui.app import create_application
         from opicmap.gui.main_window import MainWindow
-        from opicmap.gui.qt import Qt, QtCore, QtWidgets, load_qt_test
+        from opicmap.gui.qt import Qt, QtCore, QtGui, QtWidgets, load_qt_test
         from opicmap.gui.settings_dialog import PlotSettingsDialog
 
         app = QtWidgets.QApplication.instance() or create_application(argv or sys.argv)
@@ -178,8 +179,8 @@ def run(argv=None) -> int:
                f"the color bar is not completely visible: {bar.width()} x {bar.height()}")
 
     def choices() -> list:
-        """The commands that the instruction line offers now."""
-        return [command for _label, command in window._guide_choices]
+        """The commands that the instruction line offers now, also the ones that a narrow window has no room for."""
+        return [command for _label, command in window._guide_step.choices]
 
     def expect_step(title: str, *wanted) -> None:
         """The instruction line has to be about ``title`` and to offer the commands."""
@@ -393,9 +394,19 @@ def run(argv=None) -> int:
             def at(x, y):
                 return view.mapFromScene(QtCore.QPointF(float(x), float(y)))
 
+            def move(point) -> None:
+                if stand_in:
+                    qtest.mouseMove(view.viewport(), point)
+                    return
+                # QTest moves the pointer of the computer, which is not possible everywhere: send the event itself
+                there = view.viewport().mapToGlobal(point)
+                event = QtGui.QMouseEvent(QtCore.QEvent.MouseMove, QtCore.QPointF(point.x(), point.y()),
+                                          QtCore.QPointF(there.x(), there.y()), Qt.NoButton, Qt.LeftButton, Qt.NoModifier)
+                app.sendEvent(view.viewport(), event)
+
             qtest.mousePress(view.viewport(), Qt.LeftButton, Qt.NoModifier, at(x0, y0))
-            qtest.mouseMove(view.viewport(), at(0.5 * (x0 + x1), 0.5 * (y0 + y1)))
-            qtest.mouseMove(view.viewport(), at(x1, y1))
+            move(at(0.5 * (x0 + x1), 0.5 * (y0 + y1)))
+            move(at(x1, y1))
             qtest.mouseRelease(view.viewport(), Qt.LeftButton, Qt.NoModifier, at(x1, y1))
             app.processEvents()
 
