@@ -9,12 +9,11 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import cv2
 import numpy as np
 
-from . import alignment, imio, masking, paths, resize
+from . import alignment, imio, masking, resize
 
 log = logging.getLogger(__name__)
 
 RESPONSE_FILE_NAME = "CRF.txt"
-HDR_FILE_NAME = paths.MERGED_HDR_NAME
 SMALLEST_KEPT = 1000       # pixels of masked photographs; the response curve needs about 70 good samples
 
 

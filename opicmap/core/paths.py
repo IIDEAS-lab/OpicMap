@@ -13,8 +13,9 @@ from typing import Iterable, List
 
 LDR_EXTENSIONS = (".jpg", ".jpeg", ".jpe", ".png", ".tif", ".tiff", ".bmp", ".gif")
 HDR_EXTENSIONS = (".hdr", ".exr")
-MERGED_HDR_NAME = "hdrDebevec.hdr"   # the file Make HDR writes (the old application's name)
-HDR_FOLDER_NAME = "HDRIs"            # in a main folder: HDRIs/<series>/hdrDebevec.hdr
+MERGED_HDR_ENDING = "_HDRI.hdr"          # Make HDR writes <folder>_HDRI.hdr
+OLD_MERGED_HDR_NAME = "hdrDebevec.hdr"   # the name of every HDR image until 26 December 2026; they still open
+HDR_FOLDER_NAME = "HDRIs"                # in a main folder: HDRIs/<series>/<series>_HDRI.hdr
 
 _NUMBER = re.compile(r"(\d+)")
 _SETTINGS_DIRS = {}  # value of OPICMAP_SETTINGS_DIR -> folder that was found writable
@@ -106,6 +107,12 @@ def list_subfolders(folder) -> List[Path]:
     except OSError:
         return []
     return natural_sorted(dirs)
+
+
+def merged_hdr_file(folder) -> Path:
+    """The file Make HDR writes in ``folder``. It is named after the folder, which is the name of the scene."""
+    folder = Path(folder)
+    return folder / ((folder.name or "scene") + MERGED_HDR_ENDING)
 
 
 def ensure_dir(path) -> Path:

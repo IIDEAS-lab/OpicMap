@@ -37,9 +37,9 @@ class Item:
 
     @property
     def title(self) -> str:
-        """Name for the list. Merged HDR images all have the same file name, so
-        they are told apart by the folder they are in."""
-        if self.path.name.lower() == paths.MERGED_HDR_NAME.lower():
+        """Name for the list. HDR images made before 27 December 2026 all have the
+        same file name, so they are told apart by the folder they are in."""
+        if self.path.name.lower() == paths.OLD_MERGED_HDR_NAME.lower():
             return f"{self.path.parent.name} / {self.path.name}"
         return self.path.name
 
@@ -154,7 +154,40 @@ def usable_photographs(folder) -> List[ExposureInfo]:
 
 
 def hdr_files(folder) -> List[Path]:
-    return paths.list_files(folder, paths.HDR_EXTENSIONS)
+    """The HDR images of a folder.
+
+    When an earlier ``hdrDebevec.hdr`` has been made again, only the new image
+    counts. Otherwise every command would treat the same scene twice. This also
+    holds for masked and resized copies, whose names contain the image's name.
+    """
+    files = paths.list_files(folder, paths.HDR_EXTENSIONS)
+    names = [file.name.lower() for file in files]
+    return [file for file in files if not _made_again(file.name.lower(), Path(folder).name.lower(), names)]
+
+
+def _made_again(name: str, folder_name: str, names: Sequence[str]) -> bool:
+    """Whether ``name`` has the earlier name, and ``names`` holds the same image of this folder's scene
+    under its present name. All in lower case."""
+    before, found, after = name.partition(Path(paths.OLD_MERGED_HDR_NAME).stem.lower())
+    ending = Path(paths.MERGED_HDR_ENDING).stem.lower() + after
+    if not found:
+        return False
+    scenes = [other[len(before):-len(ending)] for other in names if other.startswith(before) and other.endswith(ending)]
+    return any(scene and folder_name.endswith(scene) for scene in scenes)
+
+
+def _merged_from_photographs(folder: Path) -> List[Path]:
+    """The HDR image that was made from the photographs of ``folder``, if there is one."""
+    present = paths.merged_hdr_file(folder)
+    if present.is_file():
+        return [present]
+    # the folder was renamed after Make HDR
+    copies = ("masked_", "maskedcropped_", "resized_")
+    others = [file for file in folder.glob("*" + paths.MERGED_HDR_ENDING) if not file.name.lower().startswith(copies)]
+    if others:
+        return [max(others, key=lambda file: file.stat().st_mtime)]
+    earlier = folder / paths.OLD_MERGED_HDR_NAME
+    return [earlier] if earlier.is_file() else []
 
 
 # --------------------------------------------------------------------------
@@ -184,8 +217,7 @@ def item_hdr_files(ws: Workspace, item: Optional[Item] = None) -> List[Path]:
       in ``HDRIs/<folder>``.
     """
     if ws.kind == LDR:
-        merged = ws.root / paths.MERGED_HDR_NAME
-        return [merged] if merged.is_file() else []
+        return _merged_from_photographs(ws.root)
     if item is None:
         return []
     if ws.kind == HDR:

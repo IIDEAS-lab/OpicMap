@@ -191,6 +191,9 @@ def _merge_to_file(infos: Sequence[ExposureInfo], target: Path, response, ws: Wo
     times = exif.equivalent_exposure_times(infos)
     merged, new_response = hdr.merge_hdr(images, times, response, align=align, kept=kept)
     imio.write_image(target, merged)
+    if target.with_name(paths.OLD_MERGED_HDR_NAME).is_file():
+        reporter.log(f"{target.name} is used from now on. The earlier {paths.OLD_MERGED_HDR_NAME} beside it stays, "
+                     f"but is not used any more.")
     if any(mask is not None for mask in kept):
         share = 1.0 - float(masking.hdr_valid_mask(merged).mean())
         reporter.log(f"The transparent (masked) part of the photographs, {share_text(share)} of the image, is left out "
@@ -223,8 +226,8 @@ def make_hdr(ws: Workspace, reporter: Optional[Reporter] = None, recompute_respo
              align: bool = True) -> Summary:
     """Merge photographs into HDR images (Debevec).
 
-    * Photograph list: the ticked photographs become ``hdrDebevec.hdr`` next to them.
-    * Folder list: each ticked folder becomes ``HDRIs/<folder>/hdrDebevec.hdr``.
+    * Photograph list: the ticked photographs become ``<folder>_HDRI.hdr`` next to them.
+    * Folder list: each ticked folder becomes ``HDRIs/<folder>/<folder>_HDRI.hdr``.
 
     The camera response curve is read from ``CRF.txt`` in the main folder. If
     it does not exist (or ``recompute_response`` is set) it is calculated from
@@ -253,7 +256,7 @@ def make_hdr(ws: Workspace, reporter: Optional[Reporter] = None, recompute_respo
         if len(chosen) < 2:
             raise JobError("Tick at least two photographs that have an exposure time.")
         reporter.progress(0, 1, f"Merging {len(chosen)} photographs")
-        target = ws.root / hdr.HDR_FILE_NAME
+        target = paths.merged_hdr_file(ws.root)
         try:
             _merge_to_file([item.info for _, item in chosen], target, response, ws, reporter, align)
         except (hdr.HdrError, imio.ImageError) as exc:
@@ -270,7 +273,7 @@ def make_hdr(ws: Workspace, reporter: Optional[Reporter] = None, recompute_respo
         infos = workspace.usable_photographs(item.path)
         if len(infos) < 2:
             raise Skip("fewer than two photographs with exposure data")
-        target = workspace.made_hdr_folder(ws, item) / hdr.HDR_FILE_NAME
+        target = paths.merged_hdr_file(workspace.made_hdr_folder(ws, item))
         state["response"] = _merge_to_file(infos, target, state["response"], ws, reporter, align)
         summary.outputs.append(target)
         return f"HDR image made from {len(infos)} photographs"
