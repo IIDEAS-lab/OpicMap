@@ -9,6 +9,7 @@ folder is not found (set OPICMAP_SAMPLE_DATA to point at ``datatest_examples``).
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -165,7 +166,7 @@ def test_make_hdr_from_photograph_list(tmp_path):
     ws = workspace.open_ldr_files(files)
     assert ws.kind == workspace.LDR and all(item.checked for item in ws.items)
     summary = jobs.make_hdr(ws, align=False)
-    target = tmp_path / "set" / "hdrDebevec.hdr"
+    target = tmp_path / "set" / "set_HDRI.hdr"
     assert summary.done == 1 and target.is_file()
     assert (tmp_path / "set" / "CRF.txt").is_file()
     assert all(item.marks[workspace.RESULT] for item in ws.items)
@@ -213,7 +214,7 @@ def test_masked_photographs_keep_exposure_and_can_be_merged(tmp_path):
     assert all(item.info.usable for item in again.items)
     assert [item.info.exposure_time for item in again.items] == pytest.approx(EXPOSURES, rel=1e-3)
     assert jobs.make_hdr(again).done == 1
-    assert (out_dir / "hdrDebevec.hdr").is_file()
+    assert (out_dir / "Masked_Cropped_Images_HDRI.hdr").is_file()
 
 
 def test_tonemap_operators(tmp_path):
@@ -458,23 +459,23 @@ def test_folder_workflow(tmp_path):
     assert [item.name for item in ws.items] == ["empty", "set_2", "set_10"]
     summary = jobs.make_hdr(ws, Recorder())
     assert (summary.done, summary.skipped, summary.failed) == (2, 1, 0)
-    assert (main / "HDRIs" / "set_2" / "hdrDebevec.hdr").is_file()
-    assert (main / "HDRIs" / "set_10" / "hdrDebevec.hdr").is_file()
+    assert (main / "HDRIs" / "set_2" / "set_2_HDRI.hdr").is_file()
+    assert (main / "HDRIs" / "set_10" / "set_10_HDRI.hdr").is_file()
     assert (main / "CRF.txt").is_file()
     assert ws.items[0].marks[workspace.RESULT] is False and ws.items[1].marks[workspace.RESULT] is True
 
     hdrs = workspace.open_folder(main / "HDRIs")
     assert jobs.tonemap_images(hdrs, hdr.TonemapSettings(algorithm="Mantiuk")).done == 2
-    assert (main / "HDRIs" / "set_2" / "hdrDebevec_Mantiuk.png").is_file()
+    assert (main / "HDRIs" / "set_2" / "set_2_HDRI_Mantiuk.png").is_file()
 
     mask_file = imio.write_image(main / "mask.png", masking.mask_from_circle((96, 128), 64, 48, 40))
     summary = jobs.mask_images(hdrs, jobs.MaskOptions(mask_path=mask_file, target="hdr", crop=True))
     masked_root = main / "HDRIs" / "MaskedHDR_Cropped_Dirs"
-    assert summary.done == 2 and (masked_root / "Masked_Cropped_HDRIs_set_2" / "maskedCropped_hdrDebevec.hdr").is_file()
+    assert summary.done == 2 and (masked_root / "Masked_Cropped_HDRIs_set_2" / "maskedCropped_set_2_HDRI.hdr").is_file()
 
     masked = workspace.open_folder(masked_root)
     summary = jobs.resize_images(masked, resize.ResizeOptions(percent=50, extension=".hdr"))
-    resized = masked_root / "ResizedHdrImages_Dirs" / "ResizedHdr_Masked_Cropped_HDRIs_set_2" / "resized_maskedCropped_hdrDebevec.hdr"
+    resized = masked_root / "ResizedHdrImages_Dirs" / "ResizedHdr_Masked_Cropped_HDRIs_set_2" / "resized_maskedCropped_set_2_HDRI.hdr"
     assert summary.done == 2 and resized.is_file()
     small = imio.read_hdr(resized)
     valid = masking.hdr_valid_mask(small)
@@ -485,7 +486,7 @@ def test_folder_workflow(tmp_path):
     summary = jobs.false_color(masked, "photopic", Calibration(), plotsettings.default_settings("photopic"), recorder)
     fcm = masked_root / "FCM_hdr"
     assert summary.done == 2 and len(recorder.results) == 2
-    assert (fcm / "Masked_Cropped_HDRIs_set_10" / "maskedCropped_hdrDebevec_Photopic.png").is_file()
+    assert (fcm / "Masked_Cropped_HDRIs_set_10" / "maskedCropped_set_10_HDRI_Photopic.png").is_file()
     lines = (fcm / "statistics_Photopic.csv").read_text(encoding="utf-8-sig").splitlines()
     assert len(lines) == 3 and "Masked_Cropped_HDRIs_set_2" in lines[1]
 
@@ -535,22 +536,22 @@ def test_commands_continue_after_make_hdr_without_opening_another_folder(tmp_pat
     assert workspace.item_hdr_files(ws, ws.items[0]) == []
     assert len(workspace.item_photographs(ws, ws.items[0])) == len(EXPOSURES)
     assert jobs.make_hdr(ws, align=False).done == 2
-    assert workspace.item_hdr_files(ws, ws.items[0]) == [main / "HDRIs" / "a" / "hdrDebevec.hdr"]
+    assert workspace.item_hdr_files(ws, ws.items[0]) == [main / "HDRIs" / "a" / "a_HDRI.hdr"]
     assert workspace.hdr_output_root(ws, ws.items[0]) == main / "HDRIs"
     # every later command finds the HDR images that were just made and stores
     # its results where the old folder layout expects them
     summary = jobs.false_color(ws, "photopic", Calibration(), plotsettings.default_settings("photopic"))
     assert summary.done == 2 and summary.output_folder == main / "HDRIs" / "FCM_hdr"
-    assert (main / "HDRIs" / "FCM_hdr" / "a" / "hdrDebevec_Photopic.jpg").is_file()
+    assert (main / "HDRIs" / "FCM_hdr" / "a" / "a_HDRI_Photopic.jpg").is_file()
     assert (main / "HDRIs" / "FCM_hdr" / "statistics_Photopic.csv").is_file()
     assert jobs.tonemap_images(ws, hdr.TonemapSettings()).done == 2
-    assert (main / "HDRIs" / "a" / "hdrDebevec_Reinhard.png").is_file()
+    assert (main / "HDRIs" / "a" / "a_HDRI_Reinhard.png").is_file()
     mask_file = imio.write_image(tmp_path / "mask.png", masking.mask_from_circle((96, 128), 64, 48, 40))
     assert jobs.mask_images(ws, jobs.MaskOptions(mask_path=mask_file, target="hdr", crop=True)).done == 2
     assert (main / "HDRIs" / "MaskedHDR_Cropped_Dirs" / "Masked_Cropped_HDRIs_a"
-            / "maskedCropped_hdrDebevec.hdr").is_file()
+            / "maskedCropped_a_HDRI.hdr").is_file()
     assert jobs.resize_images(ws, resize.ResizeOptions(percent=50, extension=".hdr")).done == 2
-    assert (main / "HDRIs" / "ResizedHdrImages_Dirs" / "ResizedHdr_a" / "resized_hdrDebevec.hdr").is_file()
+    assert (main / "HDRIs" / "ResizedHdrImages_Dirs" / "ResizedHdr_a" / "resized_a_HDRI.hdr").is_file()
     assert all(item.marks[workspace.RESULT] for item in ws.items)
     assert list(ws.result_columns) == [workspace.RESULT]
 
@@ -561,7 +562,7 @@ def test_photograph_list_continues_with_its_merged_hdr(tmp_path):
     with pytest.raises(jobs.JobError):
         jobs.false_color(ws, "cct", Calibration(), plotsettings.default_settings("cct"))
     assert jobs.make_hdr(ws, align=False).done == 1
-    merged = tmp_path / "set" / "hdrDebevec.hdr"
+    merged = tmp_path / "set" / "set_HDRI.hdr"
     assert workspace.item_hdr_files(ws) == [merged] == workspace.item_hdr_files(ws, ws.items[0])
     seen = []
 
@@ -571,9 +572,9 @@ def test_photograph_list_continues_with_its_merged_hdr(tmp_path):
 
     summary = jobs.false_color(ws, "cct", Calibration(), plotsettings.default_settings("cct"), Collect(), save=True)
     assert summary.done == 1 and seen[0].path == merged
-    assert (tmp_path / "set" / "FCM_hdr" / "hdrDebevec_CCT.jpg").is_file()
+    assert (tmp_path / "set" / "FCM_hdr" / "set_HDRI_CCT.jpg").is_file()
     assert jobs.tonemap_images(ws, hdr.TonemapSettings(algorithm="Drago")).done == 1
-    assert (tmp_path / "set" / "hdrDebevec_Drago.png").is_file()
+    assert (tmp_path / "set" / "set_HDRI_Drago.png").is_file()
 
 
 def test_hdr_list_saves_maps_only_when_asked(tmp_path):
@@ -745,9 +746,56 @@ def test_result_folders_are_not_listed_as_series(tmp_path):
     assert [item.name for item in workspace.open_folder(tmp_path).items] == ["series_1", "series_2"]
 
 
-def test_hdr_images_are_named_after_their_folder():
+def test_hdr_images_are_named_after_their_folder(tmp_path):
+    files = write_bracket(tmp_path / "2.14")                 # a dot in the name is not a file extension
+    ws = workspace.open_ldr_files(files)
+    assert jobs.make_hdr(ws, align=False).outputs == [tmp_path / "2.14" / "2.14_HDRI.hdr"]
+    assert workspace.Item(tmp_path / "2.14" / "2.14_HDRI.hdr").title == "2.14_HDRI.hdr"
+    summary = jobs.save_all_maps(ws, Calibration(), {key: plotsettings.default_settings(key)
+                                                     for key in photobiology.QUANTITIES})
+    assert summary.done == 1 and (tmp_path / "2.14" / "FCM_hdr" / "2.14_HDRI_Photopic.jpg").is_file()
+    # masked copies are stored beside an HDR image and are not mistaken for it
+    shutil.copy(tmp_path / "2.14" / "2.14_HDRI.hdr", tmp_path / "2.14" / "maskedCropped_2.14_HDRI.hdr")
+    shutil.copytree(tmp_path / "2.14", tmp_path / "Office")  # still found when the folder gets another name
+    moved = workspace.open_ldr_files(paths.list_files(tmp_path / "Office", paths.LDR_EXTENSIONS))
+    assert workspace.item_hdr_files(moved) == [tmp_path / "Office" / "2.14_HDRI.hdr"]
+
+
+def test_hdr_images_with_the_earlier_file_name_still_work(tmp_path):
+    def write(file):
+        return imio.write_image(file, (scene()[..., ::-1] * 50).astype(np.float32))
+
     items = workspace.open_hdr_files(["/data/a/hdrDebevec.hdr", "/data/b/other.hdr"]).items
     assert [item.title for item in items] == ["a / hdrDebevec.hdr", "other.hdr"]
+    main = tmp_path / "main"
+    files = write_bracket(main / "a")
+    made = main / "HDRIs" / "a"
+    earlier = write(made / "hdrDebevec.hdr")
+    before = earlier.read_bytes()
+    ws = workspace.open_folder(main)
+    assert workspace.item_hdr_files(ws, ws.items[0]) == [earlier]
+    # made again: the new file counts, the earlier one is kept as it was, and no scene is treated twice
+    recorder = Recorder()
+    assert jobs.make_hdr(ws, recorder, align=False).done == 1
+    assert workspace.item_hdr_files(ws, ws.items[0]) == [made / "a_HDRI.hdr"]
+    assert earlier.read_bytes() == before
+    assert any("hdrDebevec.hdr" in text for _level, text in recorder.messages)
+    jobs.false_color(ws, "photopic", Calibration(), plotsettings.default_settings("photopic"))
+    assert [f.name for f in (main / "HDRIs" / "FCM_hdr" / "a").iterdir()] == ["a_HDRI_Photopic.jpg"]
+    masked = tmp_path / "Masked_Cropped_HDRIs_a"
+    for name in ("maskedCropped_hdrDebevec.hdr", "maskedCropped_a_HDRI.hdr", "other.hdr"):
+        write(masked / name)
+    assert [file.name for file in workspace.hdr_files(masked)] == ["maskedCropped_a_HDRI.hdr", "other.hdr"]
+    # images of other scenes in the same folder do not hide it
+    write(tmp_path / "mixed" / "hdrDebevec.hdr")
+    write(tmp_path / "mixed" / "b_HDRI.hdr")
+    assert len(workspace.hdr_files(tmp_path / "mixed")) == 2
+    # the same for a list of photographs
+    earlier = write(main / "a" / "hdrDebevec.hdr")
+    photographs = workspace.open_ldr_files(files)
+    assert workspace.item_hdr_files(photographs) == [earlier]
+    assert jobs.make_hdr(photographs, align=False).done == 1
+    assert workspace.item_hdr_files(photographs) == [main / "a" / "a_HDRI.hdr"]
 
 
 # --------------------------------------------------------------------------
@@ -855,7 +903,7 @@ def test_tone_mapped_picture_of_a_masked_image_is_transparent(tmp_path):
     jobs.make_hdr(ws)
     picture = jobs.tonemap_images(ws, hdr.TonemapSettings()).outputs[0]
     assert np.array_equal(imio.read_photograph(picture)[1], kept)
-    shown, is_hdr, _size = jobs.load_preview(tmp_path / "set" / "hdrDebevec.hdr")
+    shown, is_hdr, _size = jobs.load_preview(tmp_path / "set" / "set_HDRI.hdr")
     assert is_hdr and np.array_equal(shown[..., 3] > 0, kept)
 
 

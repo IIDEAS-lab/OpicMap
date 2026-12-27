@@ -209,7 +209,7 @@ def test_save_all_maps_of_a_main_folder(tmp_path):
     jobs.make_hdr(ws)
     summary = jobs.save_all_maps(ws, Calibration(), SETTINGS)
     assert summary.done == 2 and summary.output_folder == (tmp_path / "HDRIs" / "FCM_hdr").resolve()
-    assert (tmp_path / "HDRIs" / "FCM_hdr" / "two" / "hdrDebevec_Photopic.jpg").is_file()
+    assert (tmp_path / "HDRIs" / "FCM_hdr" / "two" / "two_HDRI_Photopic.jpg").is_file()
 
 
 def test_report_has_a_page_per_image(tmp_path):

@@ -271,11 +271,11 @@ def run(argv=None) -> int:
         shot("no_hdr_yet")
         hdr_panel.empty_state().action_button().click()      # the "Make HDR" button of the empty page
         wait()
-        must_exist(hdr_folder / "set_1" / "hdrDebevec.hdr", hdr_folder / "set_2" / "hdrDebevec.hdr",
+        must_exist(hdr_folder / "set_1" / "set_1_HDRI.hdr", hdr_folder / "set_2" / "set_2_HDRI.hdr",
                    main_folder / "CRF.txt")
         expect(tabs.currentWidget() is hdr_panel and not hdr_panel.is_empty(),
                "the new HDR image is not shown after Make HDR")
-        expect(hdr_panel.current_path() == hdr_folder / "set_1" / "hdrDebevec.hdr",
+        expect(hdr_panel.current_path() == hdr_folder / "set_1" / "set_1_HDRI.hdr",
                f"the wrong file is shown: {hdr_panel.current_path()}")
         expect(window._item_table.item(0, 2).text() == "yes", "the list does not show that the HDR image exists")
         expect("HDR image made" in window._item_table.item(0, 3).text(), "the list does not show the result")
@@ -286,15 +286,15 @@ def run(argv=None) -> int:
         window._item_table.setCurrentCell(1, 0)              # what a click on the second row does
         pause(0.4)
         wait()
-        expect(hdr_panel.current_path() == hdr_folder / "set_2" / "hdrDebevec.hdr",
+        expect(hdr_panel.current_path() == hdr_folder / "set_2" / "set_2_HDRI.hdr",
                f"selecting the second row did not show it: {hdr_panel.current_path()}")
         window.select_row(0)
         wait()
-        expect(hdr_panel.current_path() == hdr_folder / "set_1" / "hdrDebevec.hdr", "the first row is not shown again")
+        expect(hdr_panel.current_path() == hdr_folder / "set_1" / "set_1_HDRI.hdr", "the first row is not shown again")
 
     def tone_mapping() -> None:
         wait(window.start_tonemap(hdr.TonemapSettings(algorithm="Mantiuk")))
-        must_exist(hdr_folder / "set_1" / "hdrDebevec_Mantiuk.png")
+        must_exist(hdr_folder / "set_1" / "set_1_HDRI_Mantiuk.png")
         expect_step("Pictures saved", "results", "go_on")
         window.run_command("go_on")
 
@@ -451,9 +451,9 @@ def run(argv=None) -> int:
 
     def mask_and_resize_hdr() -> None:
         wait(window.start_mask(jobs.MaskOptions(mask_path=state["mask"], target="hdr", crop=True)))
-        must_exist(hdr_folder / "MaskedHDR_Cropped_Dirs" / "Masked_Cropped_HDRIs_set_1" / "maskedCropped_hdrDebevec.hdr")
+        must_exist(hdr_folder / "MaskedHDR_Cropped_Dirs" / "Masked_Cropped_HDRIs_set_1" / "maskedCropped_set_1_HDRI.hdr")
         wait(window.start_resize(resize.ResizeOptions(percent=50, extension=".hdr")))
-        must_exist(hdr_folder / "ResizedHdrImages_Dirs" / "ResizedHdr_set_1" / "resized_hdrDebevec.hdr")
+        must_exist(hdr_folder / "ResizedHdrImages_Dirs" / "ResizedHdr_set_1" / "resized_set_1_HDRI.hdr")
         expect_step("Images resized", "open_made", "results", "go_on")
         window.run_command("go_on")
 
@@ -465,7 +465,7 @@ def run(argv=None) -> int:
             shown = panel.current_result()
             expect(shown is not None and shown.key == key, f"the map of {key} is not shown")
             expect(tabs.count() == 2 + count, f"{tabs.count()} tabs are open, expected {2 + count}")
-            expect(shown.path == hdr_folder / "set_1" / "hdrDebevec.hdr", f"the map is of the wrong file: {shown.path}")
+            expect(shown.path == hdr_folder / "set_1" / "set_1_HDRI.hdr", f"the map is of the wrong file: {shown.path}")
             expect(not (hdr_folder / "FCM_hdr").exists(), f"looking at the map of {quantity.menu_text} saved something")
             bar_is_whole(panel)
             if key in ("photopic", "mp_ratio"):
@@ -484,7 +484,7 @@ def run(argv=None) -> int:
         window.run_command("save_maps")                          # what is open on screen does not matter
         wait()
         root = hdr_folder / "FCM_hdr"
-        must_exist(*[root / name / f"hdrDebevec_{quantity.legacy_name}.jpg" for name in ("set_1", "set_2")
+        must_exist(*[root / name / f"{name}_HDRI_{quantity.legacy_name}.jpg" for name in ("set_1", "set_2")
                      for quantity in photobiology.QUANTITIES.values()])
         table = (root / jobs.ALL_STATISTICS).read_text(encoding="utf-8-sig").splitlines()
         expect(len(table) == 1 + 2 * len(photobiology.QUANTITIES), f"the combined table has {len(table)} lines")
@@ -553,7 +553,7 @@ def run(argv=None) -> int:
             view.set_shape(area.kind, area.data)
 
     def light_and_meter() -> None:
-        path = hdr_folder / "set_1" / "hdrDebevec.hdr"
+        path = hdr_folder / "set_1" / "set_1_HDRI.hdr"
         command("eye")
         dialog = window._quiet_dialog
         expect(isinstance(dialog, measure_dialogs.EyeDialog), "the window for the light at the eye did not open")
@@ -805,7 +805,7 @@ def run(argv=None) -> int:
         window._ribbon.show_page("HDRI")
         window.menu_action("make_hdr").trigger()
         wait()
-        merged = main_folder / "set_1" / "hdrDebevec.hdr"
+        merged = main_folder / "set_1" / "set_1_HDRI.hdr"
         must_exist(merged)
         expect(tabs.currentWidget() is hdr_panel and hdr_panel.current_path() == merged,
                "the merged HDR image is not shown")
@@ -855,7 +855,7 @@ def run(argv=None) -> int:
         shot("masked_photograph")
         window.menu_action("make_hdr").trigger()
         wait()
-        merged = folder / hdr.HDR_FILE_NAME
+        merged = paths.merged_hdr_file(folder)
         must_exist(merged)
         valid = masking.hdr_valid_mask(imio.read_hdr(merged))
         expect(not (valid & ~kept).any(), "transparent pixels of the photographs hold data in the HDR image")
@@ -874,7 +874,7 @@ def run(argv=None) -> int:
                 corner = imio.read_ldr(view)[4, 4].tolist()
                 expect(min(corner) > 240, f"the space around the map is not white in the saved view: {corner}")
         command("save_maps")
-        saved = [folder / "FCM_hdr" / f"hdrDebevec_{quantity.legacy_name}.{'png' if masked else 'jpg'}"
+        saved = [folder / "FCM_hdr" / f"{merged.stem}_{quantity.legacy_name}.{'png' if masked else 'jpg'}"
                  for quantity in photobiology.QUANTITIES.values()]
         must_exist(*saved)
         data = imio.read_photograph(saved[0])[1]                # map with its color bar below it
@@ -882,23 +882,23 @@ def run(argv=None) -> int:
                "the masked part of a saved map is not transparent")
         window.run_command("go_on")
         wait(window.start_tonemap(hdr.TonemapSettings()))
-        toned = imio.read_photograph(folder / "hdrDebevec_Reinhard.png")[1]
+        toned = imio.read_photograph(folder / f"{merged.stem}_Reinhard.png")[1]
         expect(np.array_equal(np.ones(valid.shape, bool) if toned is None else toned, valid),
                "the tone-mapped picture does not leave out the masked part")
         window.run_command("go_on")
 
     def hdr_list() -> None:
-        window.open_hdr_images([hdr_folder / "set_1" / "hdrDebevec.hdr", hdr_folder / "set_2" / "hdrDebevec.hdr"])
+        window.open_hdr_images([hdr_folder / "set_1" / "set_1_HDRI.hdr", hdr_folder / "set_2" / "set_2_HDRI.hdr"])
         wait()
         expect(tabs.currentWidget() is hdr_panel and not hdr_panel.is_empty(), "the first HDR image is not shown")
         command("map_photopic")
         map_panel = current_map()
         window._image_box.setCurrentIndex(1)                    # another image, chosen above the canvas
         wait()
-        expect(map_panel.current_result().path == hdr_folder / "set_2" / "hdrDebevec.hdr", "image 2 is not shown")
+        expect(map_panel.current_result().path == hdr_folder / "set_2" / "set_2_HDRI.hdr", "image 2 is not shown")
         expect(window._item_table.currentRow() == 1, "the list does not follow the choice above the canvas")
         command("save_maps")                                    # all maps of all ticked rows
-        must_exist(*[hdr_folder / name / "FCM_hdr" / f"hdrDebevec_{quantity.legacy_name}.jpg"
+        must_exist(*[hdr_folder / name / "FCM_hdr" / f"{name}_HDRI_{quantity.legacy_name}.jpg"
                      for name in ("set_1", "set_2") for quantity in photobiology.QUANTITIES.values()],
                    hdr_folder / "FCM_hdr" / jobs.ALL_STATISTICS)
         window.run_command("go_on")
@@ -953,7 +953,7 @@ def run(argv=None) -> int:
         expect(photo_panel.image_view().current_shape() is None, "a mask shape is still there")
         expect(window._item_table.rowCount() == 0 and window._image_box.count() == 0, "the list is not empty")
         expect("open_photos" in choices() and "open_project" in choices(), "the instructions do not start again")
-        must_exist(hdr_folder / "set_1" / "hdrDebevec.hdr")     # files stay
+        must_exist(hdr_folder / "set_1" / "set_1_HDRI.hdr")     # files stay
         shot("started_over")
         window.open_main_folder(main_folder)                    # and everything works again
         wait()
