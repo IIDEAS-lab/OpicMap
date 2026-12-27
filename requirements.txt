@@ -1,0 +1,14 @@
+# The libraries that OpicMap needs. All of them are open source.
+#
+# "Install OpicMap.bat" installs only the ones that are missing and leaves every
+# package you already have as it is. This file is the same list for people who
+# prefer:   python -m pip install -r requirements.txt
+
+PyQt5            # the interface (GPL v3); PySide6 (LGPL) can replace it
+numpy            # arrays (BSD)
+opencv-python    # image files, HDR merge, tone mapping, resizing (Apache 2.0)
+Pillow           # exposure data, JPEG and PNG files (MIT-CMU)
+matplotlib       # color bars, histograms and reports (BSD-style)
+
+# Optional:
+#   openpyxl     saves statistics as an Excel workbook (.xlsx) instead of .csv
