@@ -39,7 +39,7 @@ RANGE_FIT, RANGE_FIXED = 0, 1
 
 def _with_suffix(path: str, selected_filter: str, default: str) -> str:
     """Add the extension of the chosen file type when the user typed none."""
-    if Path(path).suffix:
+    if re.fullmatch(r"\.[A-Za-z]{3,5}", Path(path).suffix):      # not the ".14_HDRI" of a scene named "2.14"
         return path
     match = re.search(r"\(\*(\.\w+)", selected_filter or "")
     return path + (match.group(1) if match else default)
