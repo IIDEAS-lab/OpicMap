@@ -608,7 +608,9 @@ def test_hdr_cache_reads_a_file_once_and_notices_changes(tmp_path):
     assert cache.read(file) is first
     result = jobs.render_file(file, "photopic", Calibration(), plotsettings.default_settings("photopic"), cache)
     assert result.stats.count == 64
+    before = file.stat()
     imio.write_image(file, np.full((8, 9, 3), 3.0, np.float32))
+    os.utime(file, ns=(before.st_atime_ns, before.st_mtime_ns + 10 ** 9))    # a fast computer writes both in one instant
     assert cache.read(file).shape == (8, 9, 3)
     rgb, is_hdr, full_size = jobs.load_preview(file, cache)
     assert is_hdr and full_size == (8, 9)
