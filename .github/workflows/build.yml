@@ -78,4 +78,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" OpicMap.exe --title "OpicMap ${GITHUB_REF_NAME#v}" --notes "Download **OpicMap.exe** and double-click it. Python is not needed. Windows may say that the publisher is unknown; choose *More info* and *Run anyway*."
+        run: gh release create "$GITHUB_REF_NAME" OpicMap.exe --title "OpicMap ${GITHUB_REF_NAME#v}" --notes "Download **OpicMap.exe** and double-click it. Python is not needed. Windows may say that the publisher is unknown; choose *More info* and *Run anyway*." || gh release upload "$GITHUB_REF_NAME" OpicMap.exe --clobber
